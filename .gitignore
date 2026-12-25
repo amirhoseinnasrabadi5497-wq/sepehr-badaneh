@@ -1,0 +1,38 @@
+# Dependencies & build output
+node_modules
+.next
+out
+build
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets & environment files (keep .env.example template only)
+.env
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+
+# Runtime database, backups & private/uploaded media
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.db-journal
+data/*.sqlite
+data/*.sqlite3
+data/.secret.key
+data/.otp.secret.key
+data/uploads/*
+data/receipts/*
+data/backups/*
+backups/
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs & OS metadata
+*.log
+.DS_Store
+Thumbs.db

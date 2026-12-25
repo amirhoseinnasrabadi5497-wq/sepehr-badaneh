@@ -1,0 +1,139 @@
+import Link from "next/link";
+import { Clock, MapPin, Phone } from "lucide-react";
+import { BrandCrest } from "./Navbar";
+import { toPersianDigits } from "@/lib/format";
+
+interface FooterProps {
+  contactPhone?: string;
+  contactAddress?: string;
+  contactHours?: string;
+}
+
+export function Footer({
+  contactPhone = "021-33990000",
+  contactAddress = "تهران، بازار لوازم یدکی (آدرس نمایشی)",
+  contactHours = "شنبه تا پنج‌شنبه · ۹ تا ۱۹",
+}: FooterProps) {
+  return (
+    <footer className="border-t border-[#1769f5]/14 bg-white">
+      <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6">
+        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
+          {/* Brand Summary */}
+          <div>
+            <div className="flex items-center gap-2.5">
+              <BrandCrest className="h-10 w-10" />
+              <div>
+                <div className="text-base font-extrabold text-[#13294b]">سپهر بدنه</div>
+                <div
+                  className="text-[10px] font-bold tracking-[0.14em] text-[#1769f5]"
+                  dir="ltr"
+                >
+                  SEPEHR BADANEH
+                </div>
+              </div>
+            </div>
+            <p className="mt-3 text-xs leading-7 text-[#5b7294]">
+              مرجع تخصصی قطعات بدنه و ظاهری خودروهای ایرانی. این وب‌سایت یک نمونه
+              تعاملی نمایشی است؛ قیمت‌ها، موجودی‌ها و اطلاعات تماس واقعی نیستند.
+            </p>
+          </div>
+
+          {/* Quick Links */}
+          <div>
+            <h3 className="mb-3 text-sm font-extrabold text-[#13294b]">دسترسی سریع</h3>
+            <ul className="space-y-2 text-xs font-medium text-[#3b5275]">
+              <li>
+                <Link href="/products" className="hover:text-[#1769f5]">
+                  کاتالوگ کامل محصولات
+                </Link>
+              </li>
+              <li>
+                <Link href="/#cars" className="hover:text-[#1769f5]">
+                  دسته‌بندی خودروها
+                </Link>
+              </li>
+              <li>
+                <Link href="/#categories" className="hover:text-[#1769f5]">
+                  دسته‌بندی قطعات بدنه
+                </Link>
+              </li>
+              <li>
+                <Link href="/checkout" className="hover:text-[#1769f5]">
+                  سبد خرید و تسویه‌حساب
+                </Link>
+              </li>
+              <li>
+                <Link href="/account" className="hover:text-[#1769f5]">
+                  حساب کاربری (نمایشی)
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Popular Vehicles */}
+          <div>
+            <h3 className="mb-3 text-sm font-extrabold text-[#13294b]">خودروهای پرطرفدار</h3>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs font-medium text-[#3b5275]">
+              {[
+                ["peugeot-206", "پژو ۲۰۶"],
+                ["peugeot-pars", "پژو پارس"],
+                ["samand", "سمند"],
+                ["dena", "دنا"],
+                ["dena-plus", "دنا پلاس"],
+                ["tiba", "تیبا"],
+                ["saina", "ساینا"],
+                ["quick", "کوییک"],
+                ["shahin", "شاهین"],
+              ].map(([slug, label]) => (
+                <li key={slug}>
+                  <Link
+                    href={`/products?car=${slug}`}
+                    className="hover:text-[#1769f5]"
+                  >
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Contact Info */}
+          <div>
+            <h3 className="mb-3 text-sm font-extrabold text-[#13294b]">
+              ارتباط و پشتیبانی (نمایشی)
+            </h3>
+            <ul className="space-y-2.5 text-xs text-[#3b5275]">
+              <li className="flex items-start gap-2">
+                <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#1769f5]" />
+                <span className="tabular-nums font-semibold" dir="ltr">
+                  {toPersianDigits(contactPhone)}
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#1769f5]" />
+                <span>{contactAddress}</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#1769f5]" />
+                <span>{contactHours}</span>
+              </li>
+            </ul>
+            <div className="mt-4">
+              <Link
+                href="/admin"
+                className="btn-outline inline-flex items-center rounded-xl px-3.5 py-2 text-xs font-bold text-[#1769f5]"
+              >
+                ورود به پنل مدیریت فروشنده
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-[#1769f5]/12 pt-5 text-[11px] text-[#5b7294] sm:flex-row">
+          <p>© {toPersianDigits(1405)} سپهر بدنه — پروژه نمونه نمایشی تجارت الکترونیک.</p>
+          <p>پرداخت‌های آنلاین و حساب‌های کاربری در این محیط شبیه‌سازی شده‌اند.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
