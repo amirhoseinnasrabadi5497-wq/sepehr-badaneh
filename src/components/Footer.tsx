@@ -64,7 +64,17 @@ export function Footer({
               </li>
               <li>
                 <Link href="/account" className="hover:text-[#1769f5]">
-                  حساب کاربری (نمایشی)
+                  حساب کاربری
+                </Link>
+              </li>
+              <li>
+                <Link href="/about" className="hover:text-[#1769f5]">
+                  درباره ما
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="hover:text-[#1769f5]">
+                  تماس با ما
                 </Link>
               </li>
             </ul>
@@ -129,9 +139,19 @@ export function Footer({
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-[#1769f5]/12 pt-5 text-[11px] text-[#5b7294] sm:flex-row">
-          <p>© {toPersianDigits(1405)} سپهر بدنه — پروژه نمونه نمایشی تجارت الکترونیک.</p>
-          <p>پرداخت‌های آنلاین و حساب‌های کاربری در این محیط شبیه‌سازی شده‌اند.</p>
+        <div className="mt-10 border-t border-[#1769f5]/12 pt-5">
+          <div className="mb-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-semibold text-[#3b5275]">
+            <Link href="/terms" className="hover:text-[#1769f5]">قوانین و مقررات</Link>
+            <Link href="/privacy" className="hover:text-[#1769f5]">حریم خصوصی</Link>
+            <Link href="/order-payment-policy" className="hover:text-[#1769f5]">شرایط سفارش و پرداخت</Link>
+            <Link href="/shipping-policy" className="hover:text-[#1769f5]">ارسال و تحویل</Link>
+            <Link href="/returns-policy" className="hover:text-[#1769f5]">مرجوعی و شکایات</Link>
+            <Link href="/warranty-policy" className="hover:text-[#1769f5]">ضمانت و اصالت</Link>
+          </div>
+          <div className="flex flex-col items-center justify-between gap-2 text-[11px] text-[#5b7294] sm:flex-row">
+            <p>© {toPersianDigits(1405)} سپهر بدنه — پروژه نمونه پیش از راه‌اندازی تجارت الکترونیک.</p>
+            <p>درگاه پرداخت واقعی و اینماد روی این نسخه فعال نیستند.</p>
+          </div>
         </div>
       </div>
     </footer>
