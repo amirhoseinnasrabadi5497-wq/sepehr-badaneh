@@ -1,30 +1,204 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
-import { ArrowLeft, Layers } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowLeft, Move3d, X } from "lucide-react";
 import { CATEGORY_LABELS, formatNumberFa, formatToman } from "@/lib/format";
 import type { Part, PartCategory } from "@/lib/types";
 
-interface BlueprintZone {
-  category: PartCategory;
+interface Vec3 {
   x: number;
   y: number;
-  summary: string;
+  z: number;
 }
 
-const ZONES: BlueprintZone[] = [
-  { category: "grille", x: 14.3, y: 54.6, summary: "جلوپنجره‌های فابریک و طرح اسپرت مقاوم در برابر آفتاب." },
-  { category: "foglamp", x: 14.6, y: 60.6, summary: "مه‌شکن‌های سپر با طلق شفاف و سوکت فابریک." },
-  { category: "headlight", x: 19.6, y: 48.9, summary: "چراغ‌های جلو کریستالی، لنزی و روزروشن استاندارد." },
-  { category: "hood", x: 27.6, y: 44.2, summary: "کاپوت‌های ورق گالوانیزه با پرس دقیق و آستر کوره." },
-  { category: "fender", x: 30.0, y: 52.0, summary: "گلگیرهای جلو و عقب راست و چپ آماده رنگ‌آمیزی." },
-  { category: "mirror", x: 39.2, y: 39.5, summary: "آینه بغل برقی، تاشو و راهنمادار با شیشه محدب." },
-  { category: "door", x: 47.0, y: 52.8, summary: "درب‌های کامل خام با لولا و قالب‌گیری هم‌راستا با بدنه." },
-  { category: "trunk", x: 82.0, y: 43.8, summary: "درب صندوق عقب فابریک با جای قفل و چراغ پلاک دقیق." },
-  { category: "taillight", x: 85.4, y: 48.6, summary: "چراغ خطرهای عقب شفاف، دودی و گرافیکی مدرن." },
-  { category: "bumper", x: 87.6, y: 59.0, summary: "سپرهای جلو و عقب خام و شرکتی با انعطاف استاندارد ضربه." },
+interface HologramZone {
+  category: PartCategory;
+  label: string;
+  anchor: Vec3;
+  labelOffset: { dx: number; dy: number };
+}
+
+const HOLOGRAM_ZONES: HologramZone[] = [
+  {
+    category: "headlight",
+    label: "چراغ جلو LED",
+    anchor: { x: -2.02, y: 0.68, z: 0.72 },
+    labelOffset: { dx: -96, dy: -46 },
+  },
+  {
+    category: "bumper",
+    label: "سپر جلو",
+    anchor: { x: -2.26, y: 0.42, z: 0.0 },
+    labelOffset: { dx: -82, dy: 28 },
+  },
+  {
+    category: "hood",
+    label: "کاپوت",
+    anchor: { x: -1.42, y: 0.92, z: 0.0 },
+    labelOffset: { dx: -30, dy: -66 },
+  },
+  {
+    category: "mirror",
+    label: "آینه بغل راهنمادار",
+    anchor: { x: -0.68, y: 1.03, z: 0.98 },
+    labelOffset: { dx: 84, dy: -74 },
+  },
+  {
+    category: "fender",
+    label: "گلگیر جلو",
+    anchor: { x: -1.28, y: 0.64, z: 0.92 },
+    labelOffset: { dx: -16, dy: 62 },
+  },
+  {
+    category: "door",
+    label: "درب‌های جانبی",
+    anchor: { x: 0.12, y: 0.76, z: 0.92 },
+    labelOffset: { dx: 52, dy: 60 },
+  },
+  {
+    category: "taillight",
+    label: "چراغ عقب و سپر",
+    anchor: { x: 2.12, y: 0.78, z: 0.62 },
+    labelOffset: { dx: 66, dy: -46 },
+  },
 ];
+
+interface QuadFace {
+  pts: Vec3[];
+  zone?: PartCategory;
+  alpha?: number;
+}
+
+function buildSedanMesh(): {
+  faces: QuadFace[];
+  edges: Array<{ a: Vec3; b: Vec3; zone?: PartCategory; strong?: boolean }>;
+  wheels: Array<{ cx: number; cy: number; cz: number; r: number }>;
+} {
+  // Loft stations from nose (-2.26) to tail (2.18): [x, bottomY, beltY, roofY, halfWidthLower, halfWidthRoof]
+  const stations: Array<[number, number, number, number, number, number]> = [
+    [-2.26, 0.28, 0.6, 0.62, 0.72, 0.62],
+    [-2.0, 0.24, 0.74, 0.76, 0.86, 0.76],
+    [-1.42, 0.22, 0.88, 0.92, 0.92, 0.82],
+    [-0.78, 0.22, 0.96, 1.0, 0.93, 0.84],
+    [-0.18, 0.22, 0.98, 1.44, 0.93, 0.72],
+    [0.62, 0.22, 0.99, 1.45, 0.93, 0.72],
+    [1.36, 0.24, 0.99, 1.04, 0.92, 0.82],
+    [1.96, 0.28, 0.94, 0.97, 0.88, 0.78],
+    [2.18, 0.34, 0.84, 0.87, 0.76, 0.66],
+  ];
+
+  const faces: QuadFace[] = [];
+  const edges: Array<{ a: Vec3; b: Vec3; zone?: PartCategory; strong?: boolean }> = [];
+
+  for (let i = 0; i < stations.length - 1; i++) {
+    const s0 = stations[i];
+    const s1 = stations[i + 1];
+    const isFrontBumper = i === 0;
+    const isHood = i === 1 || i === 2;
+    const isWindshield = i === 3;
+    const isCabin = i === 4;
+    const isRearGlass = i === 5;
+    const isTrunk = i === 6;
+    const isRearBumper = i === 7;
+
+    const topZone: PartCategory | undefined = isFrontBumper
+      ? "bumper"
+      : isHood
+      ? "hood"
+      : isTrunk
+      ? "taillight"
+      : isRearBumper
+      ? "bumper"
+      : undefined;
+
+    const sideZone: PartCategory | undefined = isFrontBumper
+      ? "bumper"
+      : i === 1 || i === 2
+      ? "fender"
+      : i === 3 || i === 4
+      ? "door"
+      : isRearBumper
+      ? "taillight"
+      : undefined;
+
+    for (const side of [-1, 1]) {
+      const bl0: Vec3 = { x: s0[0], y: s0[1], z: side * s0[4] };
+      const bl1: Vec3 = { x: s1[0], y: s1[1], z: side * s1[4] };
+      const bm0: Vec3 = { x: s0[0], y: s0[2], z: side * s0[4] };
+      const bm1: Vec3 = { x: s1[0], y: s1[2], z: side * s1[4] };
+      const tr0: Vec3 = { x: s0[0], y: s0[3], z: side * s0[5] };
+      const tr1: Vec3 = { x: s1[0], y: s1[3], z: side * s1[5] };
+
+      // Lower body side panel
+      faces.push({ pts: [bl0, bl1, bm1, bm0], zone: sideZone, alpha: 0.11 });
+      edges.push(
+        { a: bl0, b: bl1, zone: sideZone, strong: true },
+        { a: bm0, b: bm1, zone: sideZone, strong: true },
+        { a: bl0, b: bm0, zone: sideZone }
+      );
+
+      // Greenhouse / shoulder panel
+      if (isWindshield || isCabin || isRearGlass) {
+        faces.push({ pts: [bm0, bm1, tr1, tr0], alpha: 0.18 });
+        edges.push(
+          { a: tr0, b: tr1, strong: true },
+          { a: bm0, b: tr0 }
+        );
+      } else {
+        edges.push({ a: bm0, b: tr0, zone: topZone });
+      }
+    }
+
+    // Center top deck (hood / windshield / roof / rear glass / trunk)
+    const tl0: Vec3 = { x: s0[0], y: s0[3], z: -s0[5] };
+    const tl1: Vec3 = { x: s1[0], y: s1[3], z: -s1[5] };
+    const tr0: Vec3 = { x: s0[0], y: s0[3], z: s0[5] };
+    const tr1: Vec3 = { x: s1[0], y: s1[3], z: s1[5] };
+    faces.push({
+      pts: [tl0, tl1, tr1, tr0],
+      zone: topZone,
+      alpha: isWindshield || isRearGlass ? 0.22 : 0.14,
+    });
+    edges.push({ a: tl0, b: tr0, zone: topZone, strong: true });
+    if (i === stations.length - 2) {
+      edges.push({ a: tl1, b: tr1, zone: topZone, strong: true });
+    }
+    // Center longitudinal spine rib
+    edges.push({
+      a: { x: s0[0], y: s0[3] + 0.015, z: 0 },
+      b: { x: s1[0], y: s1[3] + 0.015, z: 0 },
+      zone: topZone,
+    });
+  }
+
+  // Front grille & LED headlight bars
+  edges.push(
+    { a: { x: -2.27, y: 0.44, z: -0.45 }, b: { x: -2.27, y: 0.44, z: 0.45 }, zone: "bumper", strong: true },
+    { a: { x: -2.27, y: 0.56, z: -0.42 }, b: { x: -2.27, y: 0.56, z: 0.42 }, zone: "bumper", strong: true },
+    { a: { x: -2.02, y: 0.68, z: 0.5 }, b: { x: -1.86, y: 0.74, z: 0.85 }, zone: "headlight", strong: true },
+    { a: { x: -2.02, y: 0.68, z: -0.5 }, b: { x: -1.86, y: 0.74, z: -0.85 }, zone: "headlight", strong: true }
+  );
+
+  // Side mirrors
+  for (const side of [-1, 1]) {
+    const base: Vec3 = { x: -0.66, y: 0.99, z: side * 0.88 };
+    const tip: Vec3 = { x: -0.62, y: 1.04, z: side * 1.08 };
+    edges.push({ a: base, b: tip, zone: "mirror", strong: true });
+  }
+
+  const wheels = [
+    { cx: -1.32, cy: 0.34, cz: 0.88, r: 0.34 },
+    { cx: -1.32, cy: 0.34, cz: -0.88, r: 0.34 },
+    { cx: 1.28, cy: 0.34, cz: 0.88, r: 0.34 },
+    { cx: 1.28, cy: 0.34, cz: -0.88, r: 0.34 },
+  ];
+
+  return { faces, edges, wheels };
+}
+
+const SEDAN_MESH = buildSedanMesh();
 
 interface BodyBlueprintScrollProps {
   parts: Part[];
@@ -35,381 +209,511 @@ export function BodyBlueprintScroll({
   parts,
   onFilterCategory,
 }: BodyBlueprintScrollProps) {
-  const containerRef = useRef<HTMLElement>(null);
-  const [activeCategory, setActiveCategory] = useState<PartCategory>("headlight");
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start end", "end start"],
+  const [activeCategory, setActiveCategory] = useState<PartCategory | null>(null);
+  const [hoveredCategory, setHoveredCategory] = useState<PartCategory | null>(null);
+  const [projectedPins, setProjectedPins] = useState<
+    Array<{
+      category: PartCategory;
+      label: string;
+      x: number;
+      y: number;
+      lx: number;
+      ly: number;
+    }>
+  >([]);
+
+  const yawRef = useRef(-0.62);
+  const pitchRef = useRef(0.24);
+  const dragRef = useRef<{ active: boolean; x: number; y: number; yaw: number; pitch: number }>({
+    active: false,
+    x: 0,
+    y: 0,
+    yaw: -0.62,
+    pitch: 0.24,
   });
 
-  const hoodLift = useTransform(scrollYProgress, [0.15, 0.55], [0, -18]);
-  const trunkLift = useTransform(scrollYProgress, [0.2, 0.6], [0, -14]);
-  const frontBumperShift = useTransform(scrollYProgress, [0.15, 0.55], [0, -24]);
-  const rearBumperShift = useTransform(scrollYProgress, [0.15, 0.55], [0, 22]);
-  const roadX = useTransform(scrollYProgress, [0, 1], [0, -240]);
-  const wheelRotate = useTransform(scrollYProgress, [0, 1], [0, -540]);
-  const chassisY = useTransform(scrollYProgress, [0, 0.5, 1], [20, 0, -14]);
+  const highlightCategory = hoveredCategory ?? activeCategory;
 
-  const activeZone = ZONES.find((z) => z.category === activeCategory) ?? ZONES[0];
-  const zoneParts = parts.filter((p) => p.category === activeCategory);
-  const topSample = zoneParts.slice(0, 3);
+  const projectPoint = useCallback((p: Vec3, w: number, h: number, yaw: number, pitch: number) => {
+    const cy = Math.cos(yaw);
+    const sy = Math.sin(yaw);
+    const cp = Math.cos(pitch);
+    const sp = Math.sin(pitch);
+
+    const x1 = p.x * cy - p.z * sy;
+    const z1 = p.x * sy + p.z * cy;
+    const y1 = p.y - 0.62;
+
+    const y2 = y1 * cp - z1 * sp;
+    const z2 = y1 * sp + z1 * cp + 6.4;
+
+    const fov = Math.min(w, h * 1.45) * 1.38;
+    const scale = fov / z2;
+    return {
+      x: w * 0.5 + x1 * scale,
+      y: h * 0.55 - y2 * scale,
+      depth: z2,
+    };
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let rafId = 0;
+    let lastPinSync = 0;
+    const startTime = performance.now();
+
+    const draw = (now: number) => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(300, Math.round(rect.width));
+      const h = Math.max(220, Math.round(rect.height));
+
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const t = (now - startTime) * 0.001;
+      const idleYaw = !reducedMotion && !dragRef.current.active ? Math.sin(t * 0.42) * 0.07 : 0;
+      const yaw = yawRef.current + idleYaw;
+      const pitch = pitchRef.current;
+
+      // Ambient cyan glow under the car
+      const floorCenter = projectPoint({ x: 0, y: 0, z: 0 }, w, h, yaw, pitch);
+      const floorGlow = ctx.createRadialGradient(
+        floorCenter.x,
+        floorCenter.y,
+        12,
+        floorCenter.x,
+        floorCenter.y,
+        w * 0.42
+      );
+      floorGlow.addColorStop(0, "rgba(14, 165, 233, 0.24)");
+      floorGlow.addColorStop(0.55, "rgba(56, 189, 248, 0.08)");
+      floorGlow.addColorStop(1, "rgba(248, 251, 255, 0)");
+      ctx.fillStyle = floorGlow;
+      ctx.beginPath();
+      ctx.ellipse(floorCenter.x, floorCenter.y, w * 0.44, h * 0.24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Blueprint perspective floor grid
+      ctx.lineWidth = 1;
+      for (let gx = -4; gx <= 4; gx += 0.65) {
+        const a = projectPoint({ x: gx, y: 0, z: -2.8 }, w, h, yaw, pitch);
+        const b = projectPoint({ x: gx, y: 0, z: 2.8 }, w, h, yaw, pitch);
+        const fade = Math.max(0.05, 0.24 - Math.abs(gx) * 0.04);
+        ctx.strokeStyle = `rgba(14, 165, 233, ${fade.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      for (let gz = -2.6; gz <= 2.6; gz += 0.65) {
+        const a = projectPoint({ x: -4.2, y: 0, z: gz }, w, h, yaw, pitch);
+        const b = projectPoint({ x: 4.2, y: 0, z: gz }, w, h, yaw, pitch);
+        const fade = Math.max(0.05, 0.22 - Math.abs(gz) * 0.05);
+        ctx.strokeStyle = `rgba(37, 99, 235, ${fade.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+
+      // Depth-sorted translucent holographic glass panels
+      const sortedFaces = SEDAN_MESH.faces
+        .map((face) => {
+          const proj = face.pts.map((pt) => projectPoint(pt, w, h, yaw, pitch));
+          const avgDepth = proj.reduce((s, p) => s + p.depth, 0) / proj.length;
+          return { face, proj, avgDepth };
+        })
+        .sort((a, b) => b.avgDepth - a.avgDepth);
+
+      for (const { face, proj } of sortedFaces) {
+        const active = highlightCategory && face.zone === highlightCategory;
+        ctx.beginPath();
+        proj.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fillStyle = active
+          ? "rgba(14, 165, 233, 0.34)"
+          : `rgba(56, 189, 248, ${(face.alpha ?? 0.12).toFixed(2)})`;
+        ctx.fill();
+      }
+
+      // Wireframe contour edges
+      for (const edge of SEDAN_MESH.edges) {
+        const a = projectPoint(edge.a, w, h, yaw, pitch);
+        const b = projectPoint(edge.b, w, h, yaw, pitch);
+        const active = highlightCategory && edge.zone === highlightCategory;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = active
+          ? "#0EA5E9"
+          : edge.strong
+          ? "rgba(37, 99, 235, 0.76)"
+          : "rgba(14, 165, 233, 0.42)";
+        ctx.lineWidth = active ? 2.4 : edge.strong ? 1.45 : 0.95;
+        ctx.stroke();
+      }
+
+      // 3D Wheels & glowing turbine spokes
+      for (const wheel of SEDAN_MESH.wheels) {
+        const segs = 18;
+        ctx.beginPath();
+        for (let i = 0; i <= segs; i++) {
+          const ang = (i / segs) * Math.PI * 2;
+          const p = projectPoint(
+            { x: wheel.cx + Math.cos(ang) * wheel.r, y: wheel.cy + Math.sin(ang) * wheel.r, z: wheel.cz },
+            w,
+            h,
+            yaw,
+            pitch
+          );
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.fillStyle = "rgba(37, 99, 235, 0.16)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(37, 99, 235, 0.85)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Inner rim + 6 spokes
+        const hub = projectPoint({ x: wheel.cx, y: wheel.cy, z: wheel.cz }, w, h, yaw, pitch);
+        for (let s = 0; s < 6; s++) {
+          const ang = (s / 6) * Math.PI * 2 + (reducedMotion ? 0 : t * 0.25);
+          const rim = projectPoint(
+            {
+              x: wheel.cx + Math.cos(ang) * (wheel.r * 0.72),
+              y: wheel.cy + Math.sin(ang) * (wheel.r * 0.72),
+              z: wheel.cz,
+            },
+            w,
+            h,
+            yaw,
+            pitch
+          );
+          ctx.beginPath();
+          ctx.moveTo(hub.x, hub.y);
+          ctx.lineTo(rim.x, rim.y);
+          ctx.strokeStyle = "rgba(14, 165, 233, 0.72)";
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+      }
+
+      // LED Headlight volumetric glow cone
+      const hlLeft = projectPoint({ x: -2.02, y: 0.68, z: 0.68 }, w, h, yaw, pitch);
+      const beam = ctx.createRadialGradient(hlLeft.x, hlLeft.y, 2, hlLeft.x - 16, hlLeft.y + 4, 62);
+      beam.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      beam.addColorStop(0.28, "rgba(56, 189, 248, 0.52)");
+      beam.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.arc(hlLeft.x, hlLeft.y, 58, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sync projected clickable HTML hotspots smoothly (~30fps max for React state hygiene)
+      if (now - lastPinSync > 42 || lastPinSync === 0) {
+        lastPinSync = now;
+        const pins = HOLOGRAM_ZONES.map((z) => {
+          const pt = projectPoint(z.anchor, w, h, yaw, pitch);
+          return {
+            category: z.category,
+            label: z.label,
+            x: (pt.x / w) * 100,
+            y: (pt.y / h) * 100,
+            lx: Math.max(12, Math.min(88, ((pt.x + z.labelOffset.dx) / w) * 100)),
+            ly: Math.max(10, Math.min(88, ((pt.y + z.labelOffset.dy) / h) * 100)),
+          };
+        });
+        setProjectedPins(pins);
+      }
+
+      if (!reducedMotion) {
+        rafId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(draw);
+    const onResize = () => {
+      if (reducedMotion) draw(performance.now());
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [highlightCategory, projectPoint]);
+
+  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    dragRef.current = {
+      active: true,
+      x: e.clientX,
+      y: e.clientY,
+      yaw: yawRef.current,
+      pitch: pitchRef.current,
+    };
+  }
+
+  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!dragRef.current.active) return;
+    const dx = e.clientX - dragRef.current.x;
+    const dy = e.clientY - dragRef.current.y;
+    yawRef.current = dragRef.current.yaw + dx * 0.008;
+    pitchRef.current = Math.max(0.08, Math.min(0.62, dragRef.current.pitch + dy * 0.005));
+  }
+
+  function handlePointerUp() {
+    dragRef.current.active = false;
+  }
+
+  const matchingParts = activeCategory
+    ? parts
+        .filter((p) =>
+          activeCategory === "taillight"
+            ? p.category === "taillight" || p.category === "trunk"
+            : p.category === activeCategory
+        )
+        .slice(0, 4)
+    : [];
 
   return (
-    <section
-      id="anatomy"
-      ref={containerRef}
-      className="relative mx-auto w-full max-w-7xl overflow-x-clip px-4 py-14 sm:px-6 sm:py-20"
-    >
-      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#2563eb]">
-            <Layers className="h-4 w-4" />
-            <span>نمای فنی تعاملی</span>
-          </p>
-          <h2 className="text-2xl font-extrabold tracking-tight text-[#0f172a] sm:text-3xl">
-            آناتومی بدنه در حال حرکت
-          </h2>
-        </div>
-        <p className="max-w-md text-sm text-[#64748b]">
-          هنگام اسکرول، اجزای اصلی بدنه از شاسی جدا می‌شوند. روی هر نقطه کلیک کنید تا
-          موجودی و نمونه قیمت همان بخش نمایش داده شود.
-        </p>
-      </div>
+    <section id="anatomy" className="w-full py-10 sm:py-14">
+      <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6">
+        <div className="liquid-glass relative overflow-hidden rounded-[28px] p-5 sm:p-8 lg:p-10">
+          {/* Soft radial cyan glow backdrop */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 -start-10 h-80 w-96 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.22),transparent_70%)] blur-2xl"
+          />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Scroll-exploded car silhouette canvas */}
-        <div className="surface-card blueprint-grid-light relative overflow-hidden rounded-3xl bg-[#f8fafc] p-5 sm:p-7 lg:col-span-8">
-          <div className="relative aspect-[2/1] w-full overflow-hidden rounded-2xl">
-            {/* Parallax road markings cleanly tucked beneath the car tires */}
-            <motion.div
-              style={{ x: roadX }}
-              className="pointer-events-none absolute bottom-[12%] -start-24 -end-56 flex gap-10"
-              aria-hidden="true"
-            >
-              {Array.from({ length: 18 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-[2.5px] w-14 shrink-0 rounded-full bg-gradient-to-l from-[#2563eb]/45 to-slate-300/60"
-                />
-              ))}
-            </motion.div>
+          <div className="relative grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
+            {/* Right side (RTL start): Title & Guide */}
+            <div className="lg:col-span-5">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#0EA5E9]/25 bg-white/80 px-3 py-1 text-[11px] font-bold text-[#2563EB]">
+                <Move3d className="h-3.5 w-3.5" />
+                <span>نمای هولوگرافیک تعاملی · قابلیت چرخش</span>
+              </div>
 
-            <motion.div
-              style={{ y: chassisY }}
-              className="relative h-full w-full will-change-transform"
-            >
-              <svg
-                viewBox="0 0 920 460"
-                className="h-full w-full"
-                fill="none"
-                aria-label="نمودار اجزای بدنه خودرو"
-              >
-                {/* Soft ground shadow */}
-                <ellipse cx="465" cy="366" rx="345" ry="18" fill="url(#groundGlowLight)" />
+              <h2 className="mt-3.5 text-2xl font-extrabold tracking-tight text-[#0F172A] sm:text-3xl">
+                آناتومی تعاملی بدنه خودرو
+              </h2>
 
-                {/* Main body shell */}
-                <path
-                  d="M150 285 L165 222 C172 204 196 196 245 190 L350 128 C385 110 432 104 510 106 L646 112 C694 115 724 142 752 178 L792 208 L802 276 L760 296 H162 L150 285 Z"
-                  fill="#ffffff"
-                  fillOpacity="0.92"
-                  stroke="#1e3a8a"
-                  strokeWidth="2.4"
-                />
+              <p className="mt-2.5 max-w-md text-sm leading-8 text-[#475569]">
+                قطعه مورد نظر را روی بدنه ۳بعدی لمس کنید تا بلافاصله لیست قطعات
+                موجود را ببینید. با کشیدن ماوس یا لمس می‌توانید زاویه دید را بچرخانید.
+              </p>
 
-                {/* Cabin greenhouse */}
-                <path
-                  d="M362 135 L438 122 C490 119 576 121 638 128 C668 134 696 164 714 190 H322 L362 135 Z"
-                  fill="#dbeafe"
-                  fillOpacity="0.55"
-                  stroke="#2563eb"
-                  strokeOpacity="0.7"
-                  strokeWidth="1.8"
-                />
-                {/* B-pillar */}
-                <line x1="510" y1="120" x2="504" y2="190" stroke="#1e3a8a" strokeOpacity="0.55" strokeWidth="2.2" />
-
-                {/* Front Door & Rear Door outlines */}
-                <path
-                  d="M350 194 L504 194 L502 288 L352 288 Z"
-                  stroke={activeCategory === "door" ? "#2563eb" : "rgba(30,58,138,0.32)"}
-                  fill={activeCategory === "door" ? "rgba(37,99,235,0.14)" : "transparent"}
-                  strokeWidth="1.8"
-                />
-                <path
-                  d="M510 194 L668 194 L680 250 L664 288 L508 288 Z"
-                  stroke={activeCategory === "door" ? "#2563eb" : "rgba(30,58,138,0.28)"}
-                  fill={activeCategory === "door" ? "rgba(37,99,235,0.11)" : "transparent"}
-                  strokeWidth="1.6"
-                />
-                {/* Handles */}
-                <rect x="462" y="218" width="24" height="5" rx="2.5" fill="#2563eb" />
-                <rect x="615" y="218" width="24" height="5" rx="2.5" fill="#64748b" />
-
-                {/* Hood — lifts on scroll */}
-                <motion.g style={{ y: hoodLift }}>
-                  <path
-                    d="M158 214 L250 194 L350 186 L342 199 L170 225 Z"
-                    fill={activeCategory === "hood" ? "rgba(37,99,235,0.32)" : "#e2e8f0"}
-                    stroke={activeCategory === "hood" ? "#2563eb" : "#1e3a8a"}
-                    strokeWidth="2.2"
-                  />
-                </motion.g>
-
-                {/* Trunk lid — lifts on scroll */}
-                <motion.g style={{ y: trunkLift }}>
-                  <path
-                    d="M718 184 L792 204 L798 220 L712 202 Z"
-                    fill={activeCategory === "trunk" ? "rgba(37,99,235,0.32)" : "#e2e8f0"}
-                    stroke={activeCategory === "trunk" ? "#2563eb" : "#1e3a8a"}
-                    strokeWidth="2.2"
-                  />
-                </motion.g>
-
-                {/* Front Bumper — shifts forward on scroll */}
-                <motion.g style={{ x: frontBumperShift }}>
-                  <path
-                    d="M108 262 C108 242 126 232 152 230 L166 230 L166 294 L118 294 C108 294 108 278 108 262 Z"
-                    fill={activeCategory === "bumper" ? "rgba(37,99,235,0.3)" : "#f1f5f9"}
-                    stroke={activeCategory === "bumper" ? "#2563eb" : "#1e3a8a"}
-                    strokeWidth="2.2"
-                  />
-                  {/* Fog lamp */}
-                  <ellipse
-                    cx="134"
-                    cy="278"
-                    rx="11"
-                    ry="6"
-                    fill={activeCategory === "foglamp" ? "#f59e0b" : "#93c5fd"}
-                  />
-                  {/* Grille slots */}
-                  <rect
-                    x="116"
-                    y="246"
-                    width="32"
-                    height="12"
-                    rx="3"
-                    fill={activeCategory === "grille" ? "rgba(37,99,235,0.45)" : "#dbeafe"}
-                    stroke={activeCategory === "grille" ? "#1d4ed8" : "#1e3a8a"}
-                  />
-                </motion.g>
-
-                {/* Rear Bumper — shifts back on scroll */}
-                <motion.g style={{ x: rearBumperShift }}>
-                  <path
-                    d="M780 232 H812 C828 234 836 248 834 274 C832 288 824 294 808 294 H778 Z"
-                    fill={activeCategory === "bumper" ? "rgba(37,99,235,0.3)" : "#f1f5f9"}
-                    stroke={activeCategory === "bumper" ? "#2563eb" : "#1e3a8a"}
-                    strokeWidth="2.2"
-                  />
-                </motion.g>
-
-                {/* Headlight lens */}
-                <path
-                  d="M156 218 L208 212 L198 234 L154 236 Z"
-                  fill={activeCategory === "headlight" ? "#f59e0b" : "#fbbf24"}
-                  stroke="#1e3a8a"
-                  strokeWidth="1.4"
-                />
-                {/* subtle blue beam cone from headlight */}
-                <polygon
-                  points="154,224 28,176 28,266 154,234"
-                  fill="url(#headBeamLight)"
-                />
-
-                {/* Taillight */}
-                <path
-                  d="M768 206 L802 214 L800 238 L762 234 Z"
-                  fill={activeCategory === "taillight" ? "#f97316" : "#ef4444"}
-                  stroke="#991b1b"
-                  strokeWidth="1.2"
-                />
-
-                {/* Side mirror */}
-                <rect
-                  x="348"
-                  y="174"
-                  width="26"
-                  height="15"
-                  rx="6"
-                  fill={activeCategory === "mirror" ? "#2563eb" : "#93c5fd"}
-                  stroke="#1e3a8a"
-                  strokeWidth="1.5"
-                />
-
-                {/* Fender wheel arches */}
-                <path
-                  d="M210 296 A66 66 0 0 1 342 296"
-                  stroke={activeCategory === "fender" ? "#2563eb" : "#1e3a8a"}
-                  strokeWidth="4"
-                  fill="#e2e8f0"
-                />
-                <path
-                  d="M610 296 A66 66 0 0 1 742 296"
-                  stroke={activeCategory === "fender" ? "#2563eb" : "#1e3a8a"}
-                  strokeWidth="4"
-                  fill="#e2e8f0"
-                />
-
-                {/* Front wheel rotating on scroll */}
-                <g transform="translate(276 298)">
-                  <motion.g style={{ rotate: wheelRotate }}>
-                    <circle r="48" fill="#0f172a" stroke="#1e293b" strokeWidth="3" />
-                    <circle r="33" fill="#f8fafc" stroke="#2563eb" strokeWidth="2.5" />
-                    {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-                      <line
-                        key={a}
-                        x1="0"
-                        y1="-30"
-                        x2="0"
-                        y2="-11"
-                        stroke="#1e3a8a"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        transform={`rotate(${a})`}
-                      />
-                    ))}
-                    <circle r="9" fill="#2563eb" />
-                  </motion.g>
-                </g>
-
-                {/* Rear wheel rotating on scroll */}
-                <g transform="translate(676 298)">
-                  <motion.g style={{ rotate: wheelRotate }}>
-                    <circle r="48" fill="#0f172a" stroke="#1e293b" strokeWidth="3" />
-                    <circle r="33" fill="#f8fafc" stroke="#2563eb" strokeWidth="2.5" />
-                    {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-                      <line
-                        key={a}
-                        x1="0"
-                        y1="-30"
-                        x2="0"
-                        y2="-11"
-                        stroke="#1e3a8a"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        transform={`rotate(${a})`}
-                      />
-                    ))}
-                    <circle r="9" fill="#2563eb" />
-                  </motion.g>
-                </g>
-
-                <defs>
-                  <linearGradient id="headBeamLight" x1="154" y1="224" x2="28" y2="224" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="rgba(37,99,235,0.28)" />
-                    <stop offset="1" stopColor="rgba(37,99,235,0)" />
-                  </linearGradient>
-                  <radialGradient id="groundGlowLight">
-                    <stop stopColor="rgba(15,23,42,0.18)" />
-                    <stop offset="1" stopColor="rgba(15,23,42,0)" />
-                  </radialGradient>
-                </defs>
-              </svg>
-
-              {/* Interactive hotspot pins overlaid cleanly */}
-              {ZONES.map((z) => {
-                const selected = activeCategory === z.category;
-                return (
-                  <button
-                    key={z.category}
-                    type="button"
-                    onClick={() => setActiveCategory(z.category)}
-                    style={{ left: `${z.x}%`, top: `${z.y}%` }}
-                    aria-label={`بررسی بخش ${CATEGORY_LABELS[z.category]}`}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border transition-all duration-200 ${
-                      selected
-                        ? "z-20 scale-125 border-white bg-[#2563eb] p-2 shadow-[0_0_16px_rgba(37,99,235,0.65)]"
-                        : "z-10 border-[#2563eb] bg-white p-1.5 shadow-sm hover:scale-110 hover:bg-[#eff6ff]"
-                    }`}
-                  >
-                    <span
-                      className={`block h-2 w-2 rounded-full ${
-                        selected ? "bg-white" : "bg-[#2563eb]"
+              {/* Quick clickable zone chips (great for mobile & keyboard) */}
+              <div className="mt-5 flex flex-wrap gap-2">
+                {HOLOGRAM_ZONES.map((z) => {
+                  const active = activeCategory === z.category;
+                  return (
+                    <button
+                      key={z.category}
+                      type="button"
+                      onMouseEnter={() => setHoveredCategory(z.category)}
+                      onMouseLeave={() => setHoveredCategory(null)}
+                      onClick={() =>
+                        setActiveCategory(active ? null : z.category)
+                      }
+                      className={`cursor-pointer rounded-full px-3 py-1.5 text-[11.5px] font-bold transition-all ${
+                        active
+                          ? "bg-[#2563EB] text-white shadow-[0_6px_16px_rgba(37,99,235,0.3)]"
+                          : "hud-chip text-[#0F172A]"
                       }`}
-                    />
-                  </button>
-                );
-              })}
-            </motion.div>
-          </div>
-
-          {/* Zone quick selector strip */}
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {ZONES.map((z) => (
-              <button
-                key={z.category}
-                type="button"
-                onClick={() => setActiveCategory(z.category)}
-                className={`cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
-                  activeCategory === z.category
-                    ? "bg-[#2563eb] text-white shadow-sm"
-                    : "border border-slate-200 bg-white text-[#475569] hover:border-blue-300 hover:text-[#1d4ed8]"
-                }`}
-              >
-                {CATEGORY_LABELS[z.category]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Selected body zone detail panel */}
-        <div className="surface-card flex flex-col justify-between rounded-3xl p-5 sm:p-6 lg:col-span-4">
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-xl font-extrabold text-[#0f172a]">
-                {CATEGORY_LABELS[activeZone.category]}
-              </h3>
-              <span className="tabular-nums rounded-xl border border-blue-200 bg-[#eff6ff] px-2.5 py-1 text-xs font-bold text-[#1e3a8a]">
-                {formatNumberFa(zoneParts.length)} محصول
-              </span>
+                    >
+                      {z.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <p className="mt-2.5 text-sm leading-7 text-[#475569]">
-              {activeZone.summary}
-            </p>
 
-            <div className="mt-5 space-y-2.5">
-              {topSample.length > 0 ? (
-                topSample.map((part) => (
-                  <div
-                    key={part.id}
-                    className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-[#f8fafc] p-2.5"
-                  >
-                    <img
-                      src={part.imageUrl}
-                      alt={part.nameFa}
-                      className="h-14 w-14 shrink-0 rounded-xl border border-slate-100 bg-white object-contain p-1"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-bold text-[#0f172a]">
-                        {part.nameFa}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-[#64748b]">
-                        {part.carNameFa} · {part.brandOrigin}
-                      </div>
-                      <div className="tabular-nums mt-1 text-xs font-extrabold text-[#1e3a8a]">
-                        {formatToman(part.finalPriceToman)}
-                      </div>
+            {/* Left side (RTL end): Interactive 3D Translucent Blue Wireframe Canvas */}
+            <div className="lg:col-span-7">
+              <div
+                ref={stageRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+                onPointerLeave={handlePointerUp}
+                className="relative aspect-[16/9] w-full cursor-grab touch-pan-y select-none overflow-hidden rounded-2xl active:cursor-grabbing"
+                role="region"
+                aria-label="مدل سه‌بعدی تعاملی بدنه خودرو"
+              >
+                <canvas ref={canvasRef} className="h-full w-full" />
+
+                {/* SVG leader lines anchored to projected 3D coordinates */}
+                <svg
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 hidden h-full w-full sm:block"
+                  aria-hidden="true"
+                >
+                  {projectedPins.map((pin) => {
+                    const active = highlightCategory === pin.category;
+                    return (
+                      <line
+                        key={`hl-${pin.category}`}
+                        x1={pin.x}
+                        y1={pin.y}
+                        x2={pin.lx}
+                        y2={pin.ly}
+                        stroke={active ? "#2563EB" : "#0EA5E9"}
+                        strokeOpacity={active ? 0.95 : 0.55}
+                        strokeWidth={active ? 0.36 : 0.22}
+                      />
+                    );
+                  })}
+                </svg>
+
+                {/* Glowing 3D-projected clickable dots */}
+                {projectedPins.map((pin) => {
+                  const active = highlightCategory === pin.category;
+                  return (
+                    <button
+                      key={`hd-${pin.category}`}
+                      type="button"
+                      onMouseEnter={() => setHoveredCategory(pin.category)}
+                      onMouseLeave={() => setHoveredCategory(null)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveCategory(pin.category);
+                      }}
+                      style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
+                      aria-label={`انتخاب ${pin.label}`}
+                      className="absolute z-20 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="hud-pulse-ring absolute inset-0 rounded-full bg-[#0EA5E9]/45"
+                      />
+                      <span
+                        className={`relative block rounded-full border-2 border-white transition-transform ${
+                          active
+                            ? "h-3 w-3 scale-125 bg-[#2563EB]"
+                            : "h-2.5 w-2.5 bg-[#0EA5E9]"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+
+                {/* Floating frosted-glass tooltip labels (desktop/tablet) */}
+                {projectedPins.map((pin) => {
+                  const active = highlightCategory === pin.category;
+                  return (
+                    <button
+                      key={`hc-${pin.category}`}
+                      type="button"
+                      data-active={active}
+                      onMouseEnter={() => setHoveredCategory(pin.category)}
+                      onMouseLeave={() => setHoveredCategory(null)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveCategory(pin.category);
+                      }}
+                      style={{ left: `${pin.lx}%`, top: `${pin.ly}%` }}
+                      className="hud-chip absolute z-20 hidden -translate-x-1/2 -translate-y-1/2 cursor-pointer whitespace-nowrap rounded-full px-2.5 py-1 text-[10.5px] font-bold text-[#0F172A] sm:inline-flex"
+                    >
+                      {pin.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Quick-Preview Drawer revealed on hotspot click */}
+          <AnimatePresence initial={false}>
+            {activeCategory && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="mt-6 rounded-2xl border border-[#0EA5E9]/25 bg-white/88 p-4 shadow-[0_12px_28px_rgba(15,23,42,0.06)] sm:p-5">
+                  <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <h3 className="text-sm font-extrabold text-[#0F172A] sm:text-base">
+                        قطعات مرتبط با {CATEGORY_LABELS[activeCategory]}
+                      </h3>
+                      <span className="tabular-nums rounded-full bg-[#EDF4FB] px-2.5 py-0.5 text-[11px] font-bold text-[#2563EB]">
+                        {formatNumberFa(
+                          parts.filter((p) => p.category === activeCategory).length
+                        )}{" "}
+                        محصول
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onFilterCategory(activeCategory)}
+                        className="btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[11.5px] font-bold"
+                      >
+                        <span>مشاهده همه در کاتالوگ</span>
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveCategory(null)}
+                        aria-label="بستن پیش‌نمایش"
+                        className="btn-outline flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
                     </div>
                   </div>
-                ))
-              ) : (
-                <p className="rounded-2xl border border-slate-200 bg-[#f8fafc] p-4 text-xs text-[#64748b]">
-                  هنوز قطعه‌ای در این دسته‌بندی ثبت نشده است. از پنل مدیریت می‌توانید
-                  اضافه کنید.
-                </p>
-              )}
-            </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => onFilterCategory(activeZone.category)}
-            className="btn-primary mt-6 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold"
-          >
-            <span>نمایش همه {CATEGORY_LABELS[activeZone.category]}ها در کاتالوگ</span>
-            <ArrowLeft className="h-4 w-4" />
-          </button>
+                  {matchingParts.length > 0 ? (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {matchingParts.map((part) => (
+                        <Link
+                          key={part.id}
+                          href={`/products/${part.id}`}
+                          className="flex items-center gap-3 rounded-xl border border-[#94A3B8]/18 bg-[#F8FBFF] p-2.5 transition-colors hover:border-[#2563EB]/35 hover:bg-white"
+                        >
+                          <img
+                            src={part.imageUrl}
+                            alt={part.nameFa}
+                            className="part-cutout h-12 w-12 shrink-0 rounded-lg bg-white object-contain p-1"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-bold text-[#0F172A]">
+                              {part.nameFa}
+                            </p>
+                            <p className="tabular-nums mt-0.5 text-[11.5px] font-extrabold text-[#2563EB]">
+                              {formatToman(part.finalPriceToman)}
+                            </p>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#64748B]">
+                      قطعه ثبت‌شده‌ای در این دسته پیدا نشد.
+                    </p>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </section>

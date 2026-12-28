@@ -1,79 +1,107 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Box,
-  ChevronLeft,
-  Compass,
-  DoorClosed,
-  Eye,
-  Grid2x2,
-  Lamp,
-  Lightbulb,
-  Shield,
-  Square,
-} from "lucide-react";
-import { STOREFRONT_CATEGORY_CARDS, formatNumberFa } from "@/lib/format";
-import type { Part } from "@/lib/types";
+import { ChevronLeft } from "lucide-react";
+import { formatNumberFa } from "@/lib/format";
+import type { Part, PartCategory } from "@/lib/types";
 
-const CATEGORY_ICONS: Record<string, React.ReactNode> = {
-  bumper: <Shield className="h-5 w-5" />,
-  fender: <Compass className="h-5 w-5" />,
-  hood: <Square className="h-5 w-5" />,
-  door: <DoorClosed className="h-5 w-5" />,
-  headlight: <Lightbulb className="h-5 w-5" />,
-  taillight: <Lamp className="h-5 w-5" />,
-  mirror: <Eye className="h-5 w-5" />,
-  grille: <Grid2x2 className="h-5 w-5" />,
-  accessories_group: <Box className="h-5 w-5" />,
-};
+const PART_GROUPS: {
+  label: string;
+  href: string;
+  image: string;
+  alt: string;
+  categories: PartCategory[];
+}[] = [
+  {
+    label: "سپر و متعلقات",
+    href: "/products?category=bumper",
+    image: "/images/parts/bumper-pars-front.webp",
+    alt: "سپر جلو خودرو",
+    categories: ["bumper", "foglamp"],
+  },
+  {
+    label: "چراغ و روشنایی",
+    href: "/products?category=headlight",
+    image: "/images/parts/headlight-206.webp",
+    alt: "چراغ جلو کریستالی",
+    categories: ["headlight", "taillight"],
+  },
+  {
+    label: "درب و گلگیر",
+    href: "/products?category=door",
+    image: "/images/parts/door-206.webp",
+    alt: "درب خودرو و گلگیر",
+    categories: ["door", "fender"],
+  },
+  {
+    label: "کاپوت و درب صندوق",
+    href: "/products?category=hood",
+    image: "/images/parts/hood-206.webp",
+    alt: "کاپوت و درب صندوق",
+    categories: ["hood", "trunk"],
+  },
+  {
+    label: "آینه و شیشه",
+    href: "/products?category=mirror",
+    image: "/images/parts/mirror-pars.webp",
+    alt: "آینه بغل خودرو",
+    categories: ["mirror"],
+  },
+  {
+    label: "جلوپنجره و فلاپ",
+    href: "/products?category=grille",
+    image: "/images/parts/peugeot-pars-front-grille.webp",
+    alt: "جلوپنجره فابریک خودرو",
+    categories: ["grille", "accessories"],
+  },
+];
 
 export function ProductCategoriesGrid({ parts }: { parts: Part[] }) {
   return (
-    <section
-      id="categories"
-      className="w-full border-y border-[#1769f5]/12 bg-white/70 py-14 sm:py-20"
-    >
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
-        <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-          <div>
-            <p className="mb-1.5 text-xs font-bold text-[#1769f5]">دسته‌بندی تخصصی بدنه</p>
-            <h2 className="text-2xl font-extrabold tracking-tight text-[#13294b] sm:text-3xl">
-              گروه‌های قطعات بدنه
-            </h2>
-          </div>
+    <section id="categories" className="w-full py-10 sm:py-14">
+      <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6">
+        <div className="mb-6 flex items-end justify-between gap-3">
+          <h2 className="text-xl font-extrabold tracking-tight text-[#0F172A] sm:text-2xl">
+            گروه‌های قطعات بدنه
+          </h2>
           <Link
             href="/products"
-            className="inline-flex items-center gap-1 text-xs font-bold text-[#1769f5] hover:text-[#0e4ac2]"
+            className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8]"
           >
-            <span>همه محصولات</span>
+            <span>همه قطعات</span>
             <ChevronLeft className="h-4 w-4" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {STOREFRONT_CATEGORY_CARDS.map((cat) => {
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 sm:gap-4">
+          {PART_GROUPS.map((group) => {
             const count = parts.filter((p) =>
-              cat.filterCategories.includes(p.category)
+              group.categories.includes(p.category)
             ).length;
             return (
               <Link
-                key={cat.value}
-                href={`/products?category=${cat.value}`}
-                className="liquid-glass-ice group flex items-center gap-4 rounded-2xl p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1769f5]/35 hover:shadow-[0_16px_30px_-18px_rgba(23,105,245,0.3)]"
+                key={group.label}
+                href={group.href}
+                className="surface-card-interactive group flex flex-col items-center rounded-2xl p-3 text-center hover:-translate-y-1"
               >
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#1769f5]/18 bg-white text-[#1769f5] shadow-sm transition-colors group-hover:bg-[#1769f5] group-hover:text-white">
-                  {CATEGORY_ICONS[cat.value] ?? <Box className="h-5 w-5" />}
+                <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#FFFFFF] via-[#F8FBFF] to-[#EDF4FB]">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-4 bottom-2 h-2.5 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(15,23,42,0.14),transparent_72%)]"
+                  />
+                  <img
+                    src={group.image}
+                    alt={group.alt}
+                    loading="lazy"
+                    className="part-cutout relative z-10 h-full w-full object-contain p-2.5 transition-transform duration-300 ease-out group-hover:scale-105"
+                  />
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-extrabold text-[#13294b]">{cat.label}</h3>
-                    <span className="tabular-nums rounded-lg bg-white px-2 py-0.5 text-[11px] font-bold text-[#1769f5] border border-[#1769f5]/15">
-                      {formatNumberFa(count)} قطعه
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-[#5b7294]">{cat.shortDesc}</p>
-                </div>
+                <h3 className="mt-3 text-[13px] font-extrabold text-[#0F172A] transition-colors group-hover:text-[#2563EB]">
+                  {group.label}
+                </h3>
+                <span className="tabular-nums mt-0.5 text-[11px] font-medium text-[#64748B]">
+                  {formatNumberFa(count)} قطعه
+                </span>
               </Link>
             );
           })}

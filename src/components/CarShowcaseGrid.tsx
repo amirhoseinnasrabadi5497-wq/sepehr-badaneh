@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowLeft, CarFront } from "lucide-react";
+import { ChevronDown, ChevronLeft } from "lucide-react";
 import { formatNumberFa } from "@/lib/format";
 import type { Car } from "@/lib/types";
 
@@ -12,116 +12,164 @@ interface CarShowcaseGridProps {
   onSelectCar: (car: Car) => void;
 }
 
-export function CarShowcaseGrid({ cars, onSelectCar }: CarShowcaseGridProps) {
-  const [brand, setBrand] = useState<"all" | "ایران‌خودرو" | "سایپا">("all");
+const STUDIO_GROUPS: {
+  label: string;
+  href: string;
+  image: string;
+  alt: string;
+  slugs: string[];
+  badge?: string;
+}[] = [
+  {
+    label: "پژو ۲۰۶ و ۲۰۷",
+    href: "/products?car=peugeot-206",
+    image: "/images/cars/peugeot-206.jpg",
+    alt: "پژو ۲۰۶ و ۲۰۷",
+    slugs: ["peugeot-206"],
+  },
+  {
+    label: "سمند و دنا پلاس",
+    href: "/products?car=dena-plus",
+    image: "/images/cars/dena-plus.jpg",
+    alt: "سمند و دنا پلاس",
+    slugs: ["samand", "dena", "dena-plus"],
+  },
+  {
+    label: "پژو پارس و ۴۰۵",
+    href: "/products?car=peugeot-pars",
+    image: "/images/cars/peugeot-pars.jpg",
+    alt: "پژو پارس و ۴۰۵",
+    slugs: ["peugeot-pars", "peugeot-405"],
+  },
+  {
+    label: "تیبا، ساینا و کوییک",
+    href: "/products?car=quick",
+    image: "/images/cars/quick.jpg",
+    alt: "تیبا، ساینا و کوییک",
+    slugs: ["tiba", "saina", "quick"],
+  },
+  {
+    label: "تارا و شاهین",
+    href: "/products?car=shahin",
+    image: "/images/cars/shahin.jpg",
+    alt: "تارا و شاهین",
+    slugs: ["tara", "shahin"],
+  },
+  {
+    label: "خودروهای چینی و وارداتی",
+    href: "/products",
+    image: "/images/cars/tara.jpg",
+    alt: "سایر خودروها و مدل‌های جدید",
+    slugs: ["pride"],
+    badge: "به‌زودی",
+  },
+];
 
-  const visibleCars =
-    brand === "all" ? cars : cars.filter((c) => c.manufacturer === brand);
+export function CarShowcaseGrid({ cars, onSelectCar }: CarShowcaseGridProps) {
+  const [showAllModels, setShowAllModels] = useState(false);
 
   return (
-    <section id="cars" className="w-full overflow-x-clip py-14 sm:py-20">
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
-        <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div>
-            <p className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#1769f5]">
-              <CarFront className="h-4 w-4" />
-              <span>انتخاب دقیق بر اساس مدل</span>
-            </p>
-            <h2 className="text-2xl font-extrabold tracking-tight text-[#13294b] sm:text-3xl">
-              دسته‌بندی خودروها
-            </h2>
-            <p className="mt-1.5 text-sm text-[#5b7294]">
-              هر خودرو فقط قطعاتی را نمایش می‌دهد که سازگاری آن در اطلاعات محصول ثبت شده است.
-            </p>
-          </div>
-
-          <div className="liquid-glass inline-flex w-fit items-center gap-1 rounded-2xl p-1">
-            {(["all", "ایران‌خودرو", "سایپا"] as const).map((b) => (
-              <button
-                key={b}
-                type="button"
-                onClick={() => setBrand(b)}
-                className={`cursor-pointer rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                  brand === b
-                    ? "bg-[#1769f5] text-white shadow-sm"
-                    : "text-[#3b5275] hover:bg-[#eaf4ff] hover:text-[#1769f5]"
-                }`}
-              >
-                {b === "all" ? "همه برندها" : b}
-              </button>
-            ))}
-          </div>
+    <section id="cars" className="w-full py-10 sm:py-14">
+      <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-xl font-extrabold tracking-tight text-[#0F172A] sm:text-2xl">
+            دسته‌بندی بر اساس خودروها
+          </h2>
+          <button
+            type="button"
+            onClick={() => setShowAllModels((v) => !v)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#2563EB] transition-colors hover:bg-[#EDF4FB]"
+          >
+            <span>
+              {showAllModels
+                ? "بستن فهرست کامل مدل‌ها"
+                : `مشاهده همه ${formatNumberFa(cars.length)} مدل خودرو`}
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform duration-200 ${
+                showAllModels ? "rotate-180" : ""
+              }`}
+            />
+          </button>
         </div>
 
-        {/* Scrollable horizontal row on small mobile, clean responsive grid on md+ */}
-        <div className="scroll-row-snap -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-          {visibleCars.map((car, idx) => (
-            <motion.article
-              key={car.id}
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{
-                duration: 0.28,
-                delay: Math.min(idx * 0.03, 0.22),
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              className="surface-card-interactive group flex w-[268px] shrink-0 flex-col rounded-[22px] p-3 sm:w-auto"
-            >
-              <Link
-                href={`/products?car=${car.slug}`}
-                className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#eaf4ff]"
+        {/* 6-Column Studio Pedestal Grid */}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6 sm:gap-4">
+          {STUDIO_GROUPS.map((group, idx) => {
+            const matchedCount = cars
+              .filter((c) => group.slugs.includes(c.slug))
+              .reduce((acc, c) => acc + (c.partCount ?? 0), 0);
+
+            return (
+              <motion.div
+                key={group.label}
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{
+                  duration: 0.28,
+                  delay: Math.min(idx * 0.035, 0.2),
+                  ease: [0.22, 1, 0.36, 1],
+                }}
               >
-                <img
-                  src={car.imageUrl}
-                  alt={car.nameFa}
-                  loading="lazy"
-                  className="h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.06]"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#13294b]/75 via-transparent to-transparent" />
-                <span className="absolute bottom-2.5 start-2.5 rounded-lg border border-white/20 bg-white/18 px-2.5 py-0.5 text-[10.5px] font-bold text-white backdrop-blur-md">
-                  {car.manufacturer}
-                </span>
-                <span className="tabular-nums absolute bottom-2.5 end-2.5 rounded-lg bg-[#1769f5] px-2.5 py-0.5 text-[10.5px] font-bold text-white shadow-sm">
-                  {formatNumberFa(car.inStockCount ?? 0)} موجود
-                </span>
-              </Link>
-
-              <div className="mt-3 px-0.5">
-                <div className="flex items-baseline justify-between gap-2">
-                  <Link href={`/products?car=${car.slug}`}>
-                    <h3 className="text-base font-extrabold text-[#13294b] transition-colors hover:text-[#1769f5]">
-                      {car.nameFa}
-                    </h3>
-                  </Link>
-                  <span className="text-[11px] font-semibold text-[#5b7294]" dir="ltr">
-                    {car.nameEn}
-                  </span>
-                </div>
-                <p className="mt-1 line-clamp-1 text-xs text-[#5b7294]">
-                  {formatNumberFa(car.partCount ?? 0)} ردیف قطعه ثبت‌شده · {car.years}
-                </p>
-              </div>
-
-              <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#1769f5]/10 px-0.5 pt-3">
                 <Link
-                  href={`/products?car=${car.slug}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1769f5] hover:text-[#0e4ac2]"
+                  href={group.href}
+                  className="surface-card-interactive group relative flex h-full flex-col overflow-hidden rounded-2xl p-2.5 text-center hover:-translate-y-1"
                 >
-                  <span>مشاهده قطعات</span>
-                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <div className="studio-pedestal relative aspect-[4/3] w-full overflow-hidden rounded-xl p-1.5">
+                    {group.badge && (
+                      <span className="absolute start-2 top-2 z-20 rounded-full border border-white/80 bg-white/85 px-2 py-0.5 text-[9.5px] font-bold text-[#2563EB] backdrop-blur-sm">
+                        {group.badge}
+                      </span>
+                    )}
+                    <div className="relative h-full w-full overflow-hidden rounded-lg">
+                      <img
+                        src={group.image}
+                        alt={group.alt}
+                        loading="lazy"
+                        className="h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-105"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#EDF4FB]/70 via-[#EDF4FB]/15 to-transparent"
+                      />
+                    </div>
+                  </div>
+                  <h3 className="mt-2.5 text-[12.5px] font-extrabold leading-5 text-[#0F172A] transition-colors group-hover:text-[#2563EB]">
+                    {group.label}
+                  </h3>
+                  <span className="tabular-nums mt-0.5 text-[10.5px] font-medium text-[#64748B]">
+                    {group.badge
+                      ? "تکمیل به‌زودی"
+                      : `${formatNumberFa(matchedCount)} ردیف قطعه`}
+                  </span>
                 </Link>
+              </motion.div>
+            );
+          })}
+        </div>
+
+        {/* Expandable Quick Strip preserving direct access to all 12 database vehicles */}
+        {showAllModels && (
+          <div className="liquid-glass mt-4 rounded-2xl p-3.5 sm:p-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {cars.map((car) => (
                 <button
+                  key={car.id}
                   type="button"
                   onClick={() => onSelectCar(car)}
-                  className="cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold text-[#5b7294] transition-colors hover:bg-[#eaf4ff] hover:text-[#1769f5]"
+                  className="chip-light flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-start text-xs font-bold"
                 >
-                  پیش‌نمایش سریع
+                  <span className="truncate">{car.nameFa}</span>
+                  <span className="tabular-nums inline-flex shrink-0 items-center gap-0.5 text-[10.5px] text-[#2563EB]">
+                    {formatNumberFa(car.inStockCount ?? 0)}
+                    <ChevronLeft className="h-3 w-3" />
+                  </span>
                 </button>
-              </div>
-            </motion.article>
-          ))}
-        </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

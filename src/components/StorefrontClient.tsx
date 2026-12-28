@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { MotionConfig } from "framer-motion";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
-import { ScrollSpeedRail } from "./ScrollSpeedRail";
 import { HeroSection } from "./HeroSection";
 import { CarShowcaseGrid } from "./CarShowcaseGrid";
 import { ProductCategoriesGrid } from "./ProductCategoriesGrid";
@@ -50,7 +49,9 @@ export function StorefrontClient({
     inStockParts: initialStats.allOutOfStock
       ? 0
       : parts.filter((p) => p.isAvailable && p.stockCount > 0).length,
-    discountedParts: parts.filter((p) => p.discountAmountToman > 0 || p.discountPercent > 0).length,
+    discountedParts: parts.filter(
+      (p) => p.discountAmountToman > 0 || p.discountPercent > 0
+    ).length,
     totalUnits: parts.reduce((acc, p) => acc + p.stockCount, 0),
     totalSold: parts.reduce((acc, p) => acc + p.soldCount, 0),
     totalCars: cars.length,
@@ -69,10 +70,13 @@ export function StorefrontClient({
     }
   }, []);
 
-  const handleOpenCar = useCallback((car: Car, category: PartCategory | "all" = "all") => {
-    setModalCategory(category);
-    setActiveCar(car);
-  }, []);
+  const handleOpenCar = useCallback(
+    (car: Car, category: PartCategory | "all" = "all") => {
+      setModalCategory(category);
+      setActiveCar(car);
+    },
+    []
+  );
 
   const handleQuickSearch = useCallback(
     (filters: {
@@ -105,11 +109,8 @@ export function StorefrontClient({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative w-full min-h-screen overflow-x-hidden text-[#13294b]">
+      <div className="relative min-h-screen w-full overflow-x-clip text-[#0F172A]">
         <Navbar announcementText={settings.announcementText} />
-        <div className="hidden xl:block">
-          <ScrollSpeedRail />
-        </div>
 
         <main className="overflow-x-clip">
           <HeroSection
@@ -118,7 +119,10 @@ export function StorefrontClient({
             onSelectCar={handleOpenCar}
             onQuickSearch={handleQuickSearch}
           />
-          <CarShowcaseGrid cars={cars} onSelectCar={(car) => handleOpenCar(car, "all")} />
+          <CarShowcaseGrid
+            cars={cars}
+            onSelectCar={(car) => handleOpenCar(car, "all")}
+          />
           <ProductCategoriesGrid parts={parts} />
           <FeaturedShowcase parts={parts} />
           <BodyBlueprintScroll

@@ -17,7 +17,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="fa" dir="rtl">
-      <body className="min-h-screen overflow-x-clip bg-[#f5f9ff] text-[#13294b] antialiased">
+      <body className="min-h-screen overflow-x-clip bg-[#F8FBFF] text-[#0F172A] antialiased">
         <ToastProvider>
           <WishlistProvider>
             <CartProvider>{children}</CartProvider>
